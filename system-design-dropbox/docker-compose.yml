@@ -1,0 +1,59 @@
+version: "3.8"
+services:
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "4000:4000"
+    environment:
+      - POSTGRES_URI=postgres://user:password@db:5432/users
+      - JWT_SECRET=${JWT_SECRET:-supersecret}
+    depends_on:
+      - db
+
+  file-service:
+    build: ./file-service
+    ports:
+      - "5000:5000"
+    environment:
+      - MINIO_ENDPOINT=http://minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-minio}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minio123}
+      - MINIO_BUCKET=${MINIO_BUCKET:-files}
+    depends_on:
+      - minio
+
+  worker:
+    build: ./worker
+    environment:
+      - MINIO_ENDPOINT=http://minio:9000
+    depends_on:
+      - minio
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: users
+    ports:
+      - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+
+volumes:
+  minio-data:
